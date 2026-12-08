@@ -1,3 +1,4 @@
+
 apiVersion: v1
 baseDomain: {{ base_domain }}
 
@@ -5,27 +6,22 @@ metadata:
   name: {{ cluster_name }}
 
 compute:
-  - architecture: amd64
-    hyperthreading: Enabled
-    name: worker
+  - name: worker
+    architecture: amd64
     replicas: {{ worker_replicas }}
 
 controlPlane:
-  architecture: amd64
-  hyperthreading: Enabled
   name: master
+  architecture: amd64
   replicas: {{ master_replicas }}
 
 networking:
   networkType: OVNKubernetes
-
   machineNetwork:
     - cidr: {{ machine_network }}
-
   clusterNetwork:
     - cidr: {{ cluster_network }}
       hostPrefix: {{ host_prefix }}
-
   serviceNetwork:
     - {{ service_network }}
 
@@ -37,3 +33,23 @@ fips: false
 
 pullSecret: {{ lookup('file', pull_secret_path) | trim | to_json }}
 sshKey: {{ lookup('file', ssh_key_path) | trim | to_json }}
+
+# ==========================================
+# Disconnected Installation Configuration
+# ==========================================
+
+{#
+additionalTrustBundle: |
+{{ lookup('file', mirror_ca_path) | indent(2, true) }}
+
+additionalTrustBundlePolicy: Always
+
+imageDigestSources:
+  - mirrors:
+      - {{ mirror_registry }}/openshift/release
+    source: quay.io/openshift-release-dev/ocp-release
+
+  - mirrors:
+      - {{ mirror_registry }}/openshift/release-images
+    source: quay.io/openshift-release-dev/ocp-v4.0-art-dev
+#}

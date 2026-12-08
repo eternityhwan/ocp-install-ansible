@@ -1,0 +1,89 @@
+---
+- name: Generate OpenShift Agent Installation ISO
+  hosts: localhost
+  connection: local
+  become: true
+  gather_facts: false
+
+  vars_files:
+    - vars/agent-vars.yaml
+
+  tasks:
+    - name: Install Agent dependencies
+      ansible.builtin.dnf:
+        name:
+          - nmstate
+        state: present
+
+    - name: Create installation directory
+      ansible.builtin.file:
+        path: "{{ install_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+
+    - name: Generate install-config.yaml
+      ansible.builtin.template:
+        src: templates/install-config-agent.yaml.j2
+        dest: "{{ install_dir }}/install-config.yaml"
+        mode: '0600'
+      no_log: true
+
+    - name: Generate agent-config.yaml
+      ansible.builtin.template:
+        src: templates/agent-config.yaml.j2
+        dest: "{{ install_dir }}/agent-config.yaml"
+        mode: '0600'
+
+    - name: Backup configuration files
+      ansible.builtin.copy:
+        src: "{{ install_dir }}/{{ item }}"
+        dest: "{{ install_dir }}/{{ item }}.bak"
+        remote_src: true
+        mode: '0600'
+      loop:
+        - install-config.yaml
+        - agent-config.yaml
+      no_log: true
+
+    - name: Generate Agent installation ISO
+      ansible.builtin.command:
+        cmd: >
+          openshift-install
+          --dir {{ install_dir }}
+          agent create image
+          --log-level=info
+      register: agent_iso_result
+
+    - name: Display Agent installation logs
+      ansible.builtin.debug:
+        var: agent_iso_result.stderr_lines
+
+    - name: Check generated ISO file
+      ansible.builtin.stat:
+        path: "{{ install_dir }}/agent.x86_64.iso"
+      register: agent_iso_file
+
+    - name: Validate generated ISO file
+      ansible.builtin.assert:
+        that:
+          - agent_iso_file.stat.exists
+          - agent_iso_file.stat.size | default(0) > 0
+        fail_msg: "Agent ISO generation failed."
+        success_msg: "Agent ISO successfully generated."
+
+    - name: Display Agent ISO generation result
+      ansible.builtin.debug:
+        msg:
+          - "========================================"
+          - "Agent ISO Generation Completed"
+          - "========================================"
+          - "Cluster Name : {{ cluster_name }}"
+          - "Directory    : {{ install_dir }}"
+          - "ISO File     : {{ agent_iso_file.stat.path }}"
+          - "ISO Size     : {{ (agent_iso_file.stat.size / 1024 / 1024) | round(2) }} MiB"
+          - "Elapsed Time : {{ agent_iso_result.delta }}"
+          - "Return Code  : {{ agent_iso_result.rc }}"
+          - "Status       : SUCCESS"
+          - "========================================"

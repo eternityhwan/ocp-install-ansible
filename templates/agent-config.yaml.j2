@@ -21,8 +21,10 @@ hosts:
       - name: {{ host.nic }}
         macAddress: "{{ host.mac }}"
 
+{% if host.disk is defined %}
     rootDeviceHints:
       deviceName: {{ host.disk }}
+{% endif %}
 
     networkConfig:
       interfaces:
@@ -54,5 +56,4 @@ hosts:
             next-hop-address: {{ host.gateway }}
             next-hop-interface: {{ host.nic }}
             table-id: 254
-
 {% endfor %}

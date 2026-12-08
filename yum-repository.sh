@@ -61,6 +61,7 @@ dnf --disablerepo='*' --enablerepo=BaseOS,AppStream install -y \
     bind \
     bind-utils \
     haproxy \
+    nmstate \
     nfs-utils \
     unzip
 

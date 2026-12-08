@@ -13,10 +13,10 @@
         name: chrony
         state: present
 
-    - name: Set timezone
-      ansible.builtin.command:
-        cmd: "timedatectl set-timezone {{ timezone }}"
-      when: ansible_date_time.tz != "KST"
+    #- name: Set timezone
+    #  ansible.builtin.command:
+    #    cmd: "timedatectl set-timezone {{ timezone }}"
+    #  when: ansible_date_time.tz != "KST"
 
     - name: Configure chrony
       ansible.builtin.template:
@@ -36,6 +36,65 @@
 
     - name: Apply configuration
       ansible.builtin.meta: flush_handlers
+
+    # ==========================================
+    # Chrony Validation
+    # ==========================================
+    - name: Check chronyd service
+      ansible.builtin.command: systemctl is-active chronyd
+      register: chrony_service
+      changed_when: false
+
+    - name: Wait for upstream NTP synchronization
+      ansible.builtin.command: chronyc waitsync 30
+      when: ntp_servers | length > 0
+      changed_when: false
+
+    - name: Check chrony tracking
+      ansible.builtin.command: chronyc tracking
+      register: chrony_tracking
+      changed_when: false
+
+    - name: Check NTP sources
+      ansible.builtin.command: chronyc sources -v
+      register: chrony_sources
+      changed_when: false
+
+    - name: Check NTP listening port
+      ansible.builtin.command:
+        cmd: "ss -H -lunp 'sport = :123'"
+      register: chrony_port
+      changed_when: false
+
+    - name: Check system time
+      ansible.builtin.command: timedatectl
+      register: system_time
+      changed_when: false
+
+    - name: Display chrony validation result
+      ansible.builtin.debug:
+        msg:
+          - "{{ chrony_service.stdout_lines }}"
+          - "{{ chrony_tracking.stdout_lines }}"
+          - "{{ chrony_sources.stdout_lines }}"
+          - "{{ chrony_port.stdout_lines }}"
+          - "{{ system_time.stdout_lines }}"
+
+    - name: Validate Chrony configuration
+      ansible.builtin.assert:
+        that:
+          - chrony_service.stdout == 'active'
+          - "'chronyd' in chrony_port.stdout"
+          - "chrony_tracking.stdout is search('Leap status\\s*:\\s*Normal')"
+          - >
+            (ntp_servers | length == 0 and
+            '7F7F0101' in chrony_tracking.stdout)
+            or
+            (ntp_servers | length > 0 and
+            '7F7F0101' not in chrony_tracking.stdout)
+        success_msg: "Chrony validation completed successfully."
+        fail_msg: "Chrony validation failed. Check NTP configuration."
+
 
   handlers:
     - name: Restart chronyd

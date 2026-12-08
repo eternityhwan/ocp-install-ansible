@@ -1,41 +1,44 @@
-
 ---
-# Cluster 설정
+# Cluster
 cluster_name: krc
 base_domain: com
 
 master_replicas: 1
 worker_replicas: 0
 
-# OpenShift Network
+# Network
 machine_network: 192.168.56.0/24
 cluster_network: 10.128.0.0/14
-service_network: 172.30.0.0/16
 host_prefix: 23
+service_network: 172.30.0.0/16
 
-# 인증 관련 파일
-pull_secret_path: /root/pull-secret.json
+# Authentication
+pull_secret_path: /data/pull-secret.json
 ssh_key_path: /root/.ssh/id_rsa.pub
 
-# 설치 파일 생성 경로
+# Installation
 install_dir: /data/agent-install
-installer_path: /usr/local/bin/openshift-install
 
-# Agent 설정
-rendezvous_ip: 192.168.56.51
+# Agent
+rendezvous_ip: 192.168.56.11
 
 additional_ntp_sources:
   - 192.168.56.10
 
-# 노드별 하드웨어 및 네트워크 설정
 agent_hosts:
   - hostname: sno
     role: master
-    nic: enp0s3
-    mac: "08:00:27:AA:BB:CC"
-    disk: /dev/sda
-    ip: 192.168.56.51
+    nic: eth0
+    mac: "08:00:27:9D:77:63"
+    ip: 192.168.56.11
     prefix: 24
     gateway: 192.168.56.10
     dns:
       - 192.168.56.10
+
+# ==========================================
+# Disconnected Installation Variables
+# ==========================================
+
+# mirror_registry: bastion.krc.com:8443
+# mirror_ca_path: /root/quay-rootCA.pem

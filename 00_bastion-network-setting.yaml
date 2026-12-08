@@ -6,7 +6,7 @@
   gather_facts: false
 
   vars_files:
-    - vars/bastion-network-setting-vars.yaml
+    - vars/bastion-network-setting-vars
 
   tasks:
     - name: Configure Bastion hostname
