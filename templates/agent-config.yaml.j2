@@ -1,0 +1,58 @@
+
+apiVersion: v1beta1
+kind: AgentConfig
+
+metadata:
+  name: {{ cluster_name }}
+
+rendezvousIP: {{ rendezvous_ip }}
+
+additionalNTPSources:
+{% for ntp in additional_ntp_sources %}
+  - {{ ntp }}
+{% endfor %}
+
+hosts:
+{% for host in agent_hosts %}
+  - hostname: {{ host.hostname }}.{{ cluster_name }}.{{ base_domain }}
+    role: {{ host.role }}
+
+    interfaces:
+      - name: {{ host.nic }}
+        macAddress: "{{ host.mac }}"
+
+    rootDeviceHints:
+      deviceName: {{ host.disk }}
+
+    networkConfig:
+      interfaces:
+        - name: {{ host.nic }}
+          type: ethernet
+          state: up
+          mac-address: "{{ host.mac }}"
+
+          ipv4:
+            enabled: true
+            dhcp: false
+            address:
+              - ip: {{ host.ip }}
+                prefix-length: {{ host.prefix }}
+
+          ipv6:
+            enabled: false
+
+      dns-resolver:
+        config:
+          server:
+{% for dns in host.dns %}
+            - {{ dns }}
+{% endfor %}
+
+      routes:
+        config:
+          - destination: 0.0.0.0/0
+            next-hop-address: {{ host.gateway }}
+            next-hop-interface: {{ host.nic }}
+            table-id: 254
+
+{% endfor %}

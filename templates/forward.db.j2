@@ -1,0 +1,22 @@
+$TTL 300
+@ IN SOA {{ domain }}. admin.{{ domain }}. (
+    {{ zone_serial }} ; Serial
+    21600            ; Refresh
+    3600             ; Retry
+    604800           ; Expire
+    86400            ; Minimum TTL
+)
+
+@                 IN NS {{ domain }}.
+@                 IN A  {{ bastion_ip }}
+
+api               IN A  {{ api_ip }}
+api-int           IN A  {{ api_int_ip }}
+*.apps            IN A  {{ apps_ip }}
+
+{{ bastion_name }} IN A {{ bastion_ip }}
+registry          IN A  {{ registry_ip }}
+
+{% for hostname, ip in nodes.items() %}
+{{ hostname }} IN A {{ ip }}
+{% endfor %}

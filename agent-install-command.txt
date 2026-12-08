@@ -1,0 +1,3 @@
+openshift-install agent create image \
+  --dir=/data/agent-install \
+  --log-level=debug

@@ -1,0 +1,52 @@
+---
+- name: Install Quay Standalone on Bastion
+  hosts: localhost
+  connection: local
+  become: true
+  gather_facts: false
+
+  vars_files:
+    - vars/dns-vars.yaml
+    - vars/quay-vars.yaml
+
+  tasks:
+    - name: Create Quay directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+      loop:
+        - "{{ quay_root }}"
+        - "{{ quay_storage }}"
+        - "{{ sqlite_storage }}"
+        - "{{ quay_root }}/certs"
+
+    - name: Generate Quay installation script
+      ansible.builtin.template:
+        src: templates/install.sh.j2
+        dest: "{{ quay_install_path }}/install.sh"
+        mode: '0700'
+      no_log: true
+
+    - name: Set mirror-registry execution permission
+      ansible.builtin.file:
+        path: "{{ quay_install_path }}/mirror-registry"
+        mode: '0755'
+
+    - name: Install Quay Standalone
+      ansible.builtin.command:
+        cmd: bash install.sh
+        chdir: "{{ quay_install_path }}"
+      no_log: true
+
+    - name: Check running Quay containers
+      ansible.builtin.command:
+        cmd: podman ps
+      register: quay_result
+      changed_when: false
+
+    - name: Display running containers
+      ansible.builtin.debug:
+        var: quay_result.stdout_lines

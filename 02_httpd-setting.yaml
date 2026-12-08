@@ -1,0 +1,61 @@
+---
+- name: Configure HTTPD on Bastion
+  hosts: localhost
+  connection: local
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Install packages
+      ansible.builtin.dnf:
+        name:
+          - httpd
+          - policycoreutils-python-utils
+        state: present
+
+    - name: Copy httpd.conf
+      ansible.builtin.copy:
+        src: templates/httpd.conf
+        dest: /etc/httpd/conf/httpd.conf
+        backup: true
+        mode: '0644'
+
+    - name: Set RHCOS SELinux context
+      ansible.builtin.command:
+        cmd: chcon -Rv -t httpd_sys_content_t /data/rockplace/01_Instance_Setting/rhcos
+        #cmd: chcon -Rv -t httpd_sys_content_t /data/rockplace/05_virt-poc
+        #
+
+  #  - name: Set repository SELinux context
+  #    ansible.builtin.command:
+  #      cmd: chcon -Rv -t httpd_sys_content_t /data/repos
+
+    - name: Allow SELinux port 81
+      ansible.builtin.command:
+        cmd: semanage port --add --type http_port_t --proto tcp 81
+
+    - name: Allow firewall port 81
+      ansible.builtin.command:
+        cmd: firewall-cmd --permanent --zone=public --add-port=81/tcp
+
+    - name: Reload firewall
+      ansible.builtin.command:
+        cmd: firewall-cmd --reload
+
+    - name: Enable HTTPD
+      ansible.builtin.command:
+        cmd: systemctl enable httpd
+
+    - name: Restart HTTPD
+      ansible.builtin.command:
+        cmd: systemctl restart httpd
+
+    - name: Check RHCOS HTTP directory
+      ansible.builtin.command:
+        cmd: curl -fsS http://localhost:81/rhcos/
+      register: rhcos_result
+      changed_when: false
+
+    - name: Display RHCOS HTTP directory
+      ansible.builtin.debug:
+        var: rhcos_result.stdout_lines

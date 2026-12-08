@@ -1,0 +1,56 @@
+---
+- name: Configure Bastion Hostname and Network
+  hosts: localhost
+  connection: local
+  become: true
+  gather_facts: false
+
+  vars_files:
+    - vars/bastion-network-setting-vars.yaml
+
+  tasks:
+    - name: Configure Bastion hostname
+      ansible.builtin.command:
+        cmd: hostnamectl set-hostname bastion.{{ domain }}
+
+    - name: Configure static network
+      ansible.builtin.command:
+        cmd: >
+          nmcli con mod "{{ network_connection }}"
+          connection.id "{{ network_con_name }}"
+          ipv4.method manual
+          ipv4.addresses {{ bastion_ip }}/{{ network_prefix }}
+          ipv4.gateway "{{ network_gateway }}"
+          ipv4.dns {{ network_dns }}
+          ipv6.method disabled
+          connection.autoconnect yes
+
+    - name: Activate network connection
+      ansible.builtin.command:
+        cmd: nmcli con up "{{ network_con_name }}"
+
+    - name: Check network configuration
+      ansible.builtin.shell: |
+        echo "===== Hostname ====="
+        hostname
+
+        echo "===== Network Connection ====="
+        nmcli con show
+
+        echo "===== IP Address ====="
+        ip -br addr
+
+        echo "===== Gateway ====="
+        ip route
+
+        echo "===== DNS ====="
+        cat /etc/resolv.conf
+
+        echo "===== IPv6 ====="
+        nmcli -g ipv6.method con show "{{ network_con_name }}"
+      register: network_result
+      changed_when: false
+
+    - name: Display network configuration
+      ansible.builtin.debug:
+        var: network_result.stdout_lines

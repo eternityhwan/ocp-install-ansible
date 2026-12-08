@@ -1,0 +1,44 @@
+---
+- name: Configure Chrony NTP Server
+  hosts: localhost
+  connection: local
+  become: true
+
+  vars_files:
+    - vars/chrony-vars.yaml
+
+  tasks:
+    - name: Install chrony
+      ansible.builtin.dnf:
+        name: chrony
+        state: present
+
+    - name: Set timezone
+      ansible.builtin.command:
+        cmd: "timedatectl set-timezone {{ timezone }}"
+      when: ansible_date_time.tz != "KST"
+
+    - name: Configure chrony
+      ansible.builtin.template:
+        src: templates/chrony.conf.j2
+        dest: /etc/chrony.conf
+        owner: root
+        group: root
+        mode: '0644'
+        backup: true
+      notify: Restart chronyd
+
+    - name: Enable chronyd
+      ansible.builtin.systemd:
+        name: chronyd
+        enabled: true
+        state: started
+
+    - name: Apply configuration
+      ansible.builtin.meta: flush_handlers
+
+  handlers:
+    - name: Restart chronyd
+      ansible.builtin.systemd:
+        name: chronyd
+        state: restarted

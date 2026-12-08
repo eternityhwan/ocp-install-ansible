@@ -1,0 +1,18 @@
+---
+cluster_name: nongachongongsa
+base_domain: poc
+
+machine_network: 192.168.56.0/24
+cluster_network: 10.128.0.0/14
+service_network: 172.30.0.0/16
+host_prefix: 20
+
+registry_address: "registry.{{ cluster_name }}.{{ base_domain }}:5000"
+
+# 인증 관련 파일 경로
+ca_cert_path: /data/hwan/nongachongongsa/rockplace/02_Ssl/root/root.crt
+pull_secret_path: /root/.docker/config.json
+ssh_key_path: /root/.ssh/id_rsa.pub
+
+# install-config.yaml 생성 위치
+install_dir: /data/hwan/nongachongongsa/rockplace/01_Instance_Setting/rhcos/ignition

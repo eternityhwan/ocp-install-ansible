@@ -1,0 +1,16 @@
+---
+haproxy_stats_bind: "0.0.0.0:1936"
+
+haproxy_include_bootstrap: true
+bootstrap_name: bootstrap
+
+haproxy_ingress_on_masters: true
+
+master_nodes:
+  - master01
+  - master02
+  - master03
+
+ingress_nodes:
+  - worker01
+  - worker02

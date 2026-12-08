@@ -1,0 +1,10 @@
+---
+network_connection: ocp-nic
+network_con_name: ocp-network
+
+bastion_ip: 192.168.56.10
+network_prefix: 24
+network_gateway: 192.168.56.1
+network_dns: 192.168.56.10
+
+domain: krc.com

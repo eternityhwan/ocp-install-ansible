@@ -1,0 +1,19 @@
+#!/bin/bash
+
+set -e
+
+./mirror-registry install \
+  --quayHostname {{ quay_hostname | quote }} \
+  --quayRoot {{ quay_root | quote }} \
+  --quayStorage {{ quay_storage | quote }} \
+  --sqliteStorage {{ sqlite_storage | quote }} \
+  --initUser {{ quay_init_user | quote }} \
+  --initPassword {{ quay_init_password | quote }} \
+  --sslCert {{ quay_ssl_cert | quote }} \
+{% if quay_custom_ssh_port_enabled | bool %}
+  --sslKey {{ quay_ssl_key | quote }} \
+  --additionalArgs "-e ansible_port={{ quay_ssh_port }}"
+{% else %}
+  --sslKey {{ quay_ssl_key | quote }}
+# --additionalArgs "-e ansible_port={{ quay_ssh_port }}"
+{% endif %}

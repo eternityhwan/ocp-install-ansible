@@ -1,0 +1,28 @@
+---
+# rhel 9.8 초기에는 ansible-core가 없음으로 yum 구성까지는 shell로 진행
+- name: Configure Local YUM Repository on Bastion
+  hosts: localhost
+  connection: local
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Check repository list
+      ansible.builtin.command:
+        cmd: yum --disablerepo=* --enablerepo=BaseOS,AppStream repolist
+      register: repo_result
+      changed_when: false
+
+    - name: Display repository status
+      ansible.builtin.debug:
+        var: repo_result.stdout_lines
+
+    - name: Check installed packages
+      ansible.builtin.command:
+        cmd: rpm -q ansible-core vim-enhanced bind bind-utils haproxy nfs-utils
+      register: package_result
+      changed_when: false
+
+    - name: Display installed packages
+      ansible.builtin.debug:
+        var: package_result.stdout_lines

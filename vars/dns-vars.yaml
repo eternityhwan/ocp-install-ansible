@@ -1,0 +1,28 @@
+---
+# 클러스터 전체 DNS zone (clusterName.baseDomain)
+domain: nongachongongsa-test.poc
+zone_serial: 2026120102
+
+# Bastion 및 VIP
+bastion_name: bastion
+bastion_ip: 192.168.56.10
+api_ip: 192.168.56.10
+api_int_ip: 192.168.56.10
+apps_ip: 192.168.56.10
+registry_ip: 192.168.56.10
+
+# 고객사 DNS 서버에 맞춰 변경. 폐쇄망에서 불필요하면 []
+forwarders: []
+#  - 192.168.7.10
+#  - 8.8.8.8
+
+# 노드가 없으면 해당 줄 삭제
+nodes:
+  master01: 192.168.56.12
+  master02: 192.168.56.13
+  master03: 192.168.56.14
+ # infra01: 192.168.56.15
+ # infra02: 192.168.56.16
+  worker01: 192.168.56.17
+  worker02: 192.168.56.18
+  bootstrap: 192.168.56.19

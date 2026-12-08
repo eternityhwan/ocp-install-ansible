@@ -1,0 +1,30 @@
+---
+- name: Generate SSH Key
+  hosts: localhost
+  connection: local
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Generate SSH key
+      ansible.builtin.command:
+        cmd: ssh-keygen -N "" -f /root/.ssh/id_rsa
+        creates: /root/.ssh/id_rsa
+      register: ssh_result
+
+    - name: Display SSH key generation result
+      ansible.builtin.debug:
+        var: ssh_result.stdout_lines
+
+    - name: Check SSH public key
+      ansible.builtin.command:
+        cmd: ls -l /root/.ssh/id_rsa.pub
+      register: ssh_key_result
+      changed_when: false
+
+    - name: Display SSH public key status
+      ansible.builtin.debug:
+        var: ssh_key_result.stdout_lines
+
+
+        

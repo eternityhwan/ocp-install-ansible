@@ -1,0 +1,4 @@
+---
+mirror_path: /data/mirror
+imageset_config: /data/mirror/imageset-config.yaml
+registry_address: registry.nongachongongsa.poc:5000

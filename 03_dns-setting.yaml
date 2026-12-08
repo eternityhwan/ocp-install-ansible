@@ -1,0 +1,110 @@
+---
+- name: Configure DNS on Bastion
+  hosts: localhost
+  connection: local
+  become: true
+  gather_facts: false
+
+  vars_files:
+    - vars/dns-vars.yaml
+
+  vars:
+    reverse_zone: "{{ bastion_ip.split('.')[:3] | reverse | join('.') }}.in-addr.arpa"
+
+  tasks:
+    - name: Check PTR record subnet (single /24 reverse zone)
+      ansible.builtin.assert:
+        that:
+          - item.split('.') | length == 4
+          - item.split('.')[:3] == bastion_ip.split('.')[:3]
+        fail_msg: "IP {{ item }} is outside the Bastion /24 reverse zone. Configure an additional reverse zone."
+      loop: "{{ [bastion_ip, api_ip, api_int_ip, registry_ip] + (nodes.values() | list) }}"
+
+    - name: Install DNS packages
+      ansible.builtin.dnf:
+        name:
+          - bind
+          - bind-utils
+        state: present
+
+    - name: Create named configuration directory
+      ansible.builtin.file:
+        path: /etc/named
+        state: directory
+        owner: root
+        group: named
+        mode: '0750'
+
+    - name: Render DNS configuration files
+      ansible.builtin.template:
+        src: "templates/{{ item.src }}"
+        dest: "{{ item.dest }}"
+        owner: root
+        group: named
+        mode: '0640'
+        backup: true
+      loop:
+        - src: named.conf.j2
+          dest: /etc/named.conf
+        - src: zones.j2
+          dest: /etc/named/{{ domain }}.zones
+        - src: forward.db.j2
+          dest: "/var/named/{{ domain }}.db"
+        - src: reverse.db.j2
+          dest: "/var/named/{{ reverse_zone }}.db"
+
+    - name: Check DNS configuration
+      ansible.builtin.command:
+        cmd: named-checkconf -z
+      register: dns_config_result
+      changed_when: false
+
+    - name: Display DNS configuration result
+      ansible.builtin.debug:
+        var: dns_config_result.stdout_lines
+
+    - name: Allow DNS firewall service if firewalld is active
+      ansible.builtin.shell: |
+        if systemctl is-active --quiet firewalld; then
+          firewall-cmd --permanent --zone=public --add-service=dns && firewall-cmd --reload
+        fi
+
+    - name: Enable and restart named
+      ansible.builtin.systemd:
+        name: named
+        enabled: true
+        state: restarted
+
+    - name: Check node DNS A records
+      ansible.builtin.command:
+        cmd: "dig @127.0.0.1 {{ item.key }}.{{ domain }}. A +short +time=2 +tries=1"
+      loop: "{{ nodes | dict2items }}"
+      register: node_forward_result
+      changed_when: false
+      failed_when: node_forward_result.rc != 0 or item.value not in node_forward_result.stdout_lines
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Display node forward DNS results
+      ansible.builtin.debug:
+        msg: "{{ item.item.key }}.{{ domain }} : {{ item.stdout }}"
+      loop: "{{ node_forward_result.results }}"
+      loop_control:
+        label: "{{ item.item.key }}"
+
+    - name: Check node DNS PTR records
+      ansible.builtin.command:
+        cmd: "dig @127.0.0.1 -x {{ item.value }} +short +time=2 +tries=1"
+      loop: "{{ nodes | dict2items }}"
+      register: node_reverse_result
+      changed_when: false
+      failed_when: node_reverse_result.rc != 0 or (item.key ~ '.' ~ domain ~ '.') not in node_reverse_result.stdout_lines
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Display node reverse DNS results
+      ansible.builtin.debug:
+        msg: "{{ item.item.value }} : {{ item.stdout }}"
+      loop: "{{ node_reverse_result.results }}"
+      loop_control:
+        label: "{{ item.item.key }}"

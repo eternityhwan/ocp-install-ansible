@@ -1,0 +1,160 @@
+---
+- name: Configure HAProxy on Bastion
+  hosts: localhost
+  connection: local
+  become: true
+  gather_facts: false
+
+  vars_files:
+    - vars/dns-vars.yaml
+    - vars/haproxy-vars.yaml
+
+  tasks:
+    - name: Check HAProxy backend node variables
+      ansible.builtin.assert:
+        that:
+          - item in nodes
+        fail_msg: "Node {{ item }} is not defined in dns-vars.yaml"
+      loop: "{{ master_nodes + ingress_nodes + ([bootstrap_name] if haproxy_include_bootstrap else []) }}"
+
+    - name: Install HAProxy and SELinux packages
+      ansible.builtin.dnf:
+        name:
+          - haproxy
+          - policycoreutils-python-utils
+        state: present
+        disablerepo: "*"
+        enablerepo:
+          - BaseOS
+          - AppStream
+
+    - name: Render HAProxy configuration
+      ansible.builtin.template:
+        src: templates/haproxy.cfg.j2
+        dest: /etc/haproxy/haproxy.cfg
+        owner: root
+        group: root
+        mode: '0644'
+        backup: true
+        validate: "/usr/sbin/haproxy -c -f %s"
+
+    - name: Check HAProxy configuration
+      ansible.builtin.command:
+        cmd: haproxy -c -f /etc/haproxy/haproxy.cfg
+      register: haproxy_config_result
+      changed_when: false
+
+    - name: Display HAProxy configuration result
+      ansible.builtin.debug:
+        var: haproxy_config_result.stdout_lines
+
+    - name: Check SELinux status
+      ansible.builtin.command:
+        cmd: getenforce
+      register: selinux_result
+      changed_when: false
+
+    - name: Allow HAProxy SELinux network access
+      ansible.builtin.command:
+        cmd: setsebool -P haproxy_connect_any 1
+      when: selinux_result.stdout != "Disabled"
+
+    - name: Configure SELinux HTTP ports
+      ansible.builtin.shell: |
+        set -e
+        PORT_LIST=$(semanage port -l)
+
+        if ! printf '%s\n' "$PORT_LIST" | awk -v port="{{ item }}" '
+          $1 == "http_port_t" && $2 == "tcp" {
+            for (i=3; i<=NF; i++) {
+              gsub(/,/, "", $i)
+              n=split($i, range, "-")
+              if ((n == 1 && port == range[1]) ||
+                  (n == 2 && port >= range[1] && port <= range[2]))
+                found=1
+            }
+          }
+          END { exit !found }
+        '; then
+          semanage port --add --type http_port_t --proto tcp {{ item }}
+        fi
+      loop:
+        - 80
+        - 443
+        - 6443
+        - 22623
+      when: selinux_result.stdout != "Disabled"
+
+    - name: Allow HAProxy firewall ports
+      ansible.builtin.shell: |
+        set -e
+        if systemctl is-active --quiet firewalld; then
+          firewall-cmd --permanent --zone=public --add-port=80/tcp
+          firewall-cmd --permanent --zone=public --add-port=443/tcp
+          firewall-cmd --permanent --zone=public --add-port=6443/tcp
+          firewall-cmd --permanent --zone=public --add-port=22623/tcp
+          firewall-cmd --reload
+        fi
+
+    - name: Enable and restart HAProxy
+      ansible.builtin.systemd:
+        name: haproxy
+        enabled: true
+        state: restarted
+
+    - name: Check HAProxy listening ports
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: "{{ item }}"
+        state: started
+        timeout: 5
+      loop:
+        - 6443
+        - 22623
+        - 80
+        - 443
+
+    - name: Check HAProxy listening port status
+      ansible.builtin.shell: |
+        ss -lntp | grep haproxy
+      register: haproxy_port_result
+      changed_when: false
+
+    - name: Display HAProxy listening ports
+      ansible.builtin.debug:
+        var: haproxy_port_result.stdout_lines
+
+    - name: Check HAProxy backend servers
+      ansible.builtin.command:
+        cmd: grep -E '^[[:space:]]+server ' /etc/haproxy/haproxy.cfg
+      register: haproxy_backend_result
+      changed_when: false
+
+    - name: Display HAProxy backend servers
+      ansible.builtin.debug:
+        var: haproxy_backend_result.stdout_lines
+
+    - name: Check HAProxy security configuration
+      ansible.builtin.shell: |
+        set -e
+
+        echo "===== SELinux Status ====="
+        getenforce
+
+        if [ "$(getenforce)" != "Disabled" ]; then
+          getsebool haproxy_connect_any
+          semanage port -l | grep '^http_port_t'
+        fi
+
+        echo "===== Firewalld Status ====="
+        if systemctl is-active --quiet firewalld; then
+          firewall-cmd --zone=public --list-ports
+        else
+          echo "Firewalld is inactive"
+        fi
+      register: haproxy_security_result
+      changed_when: false
+
+    - name: Display HAProxy security configuration
+      ansible.builtin.debug:
+        var: haproxy_security_result.stdout_lines

@@ -1,0 +1,17 @@
+---
+quay_install_path: /data/rockplace/01_Instance_Setting/quay-standalone
+
+quay_hostname: "registry.{{ domain }}:5000"
+
+quay_root: /data/quay-registry
+quay_storage: /data/quay-storage
+sqlite_storage: /data/sqlite-storage
+
+quay_ssl_cert: "{{ quay_root }}/certs/registry.crt"
+quay_ssl_key: "{{ quay_root }}/certs/registry.key"
+
+quay_init_user: admin
+quay_init_password: test1234
+# SSH Custom Port
+quay_custom_ssh_port_enabled: false
+quay_ssh_port: 37173

@@ -1,0 +1,22 @@
+$TTL 300
+@ IN SOA {{ domain }}. admin.{{ domain }}. (
+    {{ zone_serial | default(1) }} ; Serial
+    21600    ; Refresh
+    3600     ; Retry
+    604800   ; Expire
+    86400    ; Minimum TTL
+);
+
+@ IN NS {{ domain }}.
+
+; Bastion, API and Registry
+{{ bastion_ip.split('.')[-1] }} IN PTR {{ domain }}.
+{{ bastion_ip.split('.')[-1] }} IN PTR {{ bastion_name }}.{{ domain }}.
+{{ api_ip.split('.')[-1] }} IN PTR api.{{ domain }}.
+{{ api_int_ip.split('.')[-1] }} IN PTR api-int.{{ domain }}.
+{{ registry_ip.split('.')[-1] }} IN PTR registry.{{ domain }}.
+
+; Cluster Nodes
+{% for hostname, ip in nodes.items() %}
+{{ ip.split('.')[-1] }} IN PTR {{ hostname }}.{{ domain }}.
+{% endfor %}

@@ -1,0 +1,12 @@
+pull-secret.json
+*.pem
+*.key
+*.iso
+*.qcow2
+*.tar
+*.tar.gz
+*.zip
+*.retry
+.vault_pass
+config.json
+*.key

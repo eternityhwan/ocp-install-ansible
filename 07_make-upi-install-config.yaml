@@ -1,0 +1,81 @@
+---
+- name: Generate OpenShift Install Configuration
+  hosts: localhost
+  connection: local
+  become: true
+  gather_facts: false
+
+  vars_files:
+    - vars/install-config-upi-vars.yaml
+
+  tasks:
+    - name: Check required installation files
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - "{{ ca_cert_path }}"
+        - "{{ pull_secret_path }}"
+        - "{{ ssh_key_path }}"
+      register: install_files
+
+    - name: Validate required installation files
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.isreg
+          - item.stat.size > 0
+        fail_msg: "Required file not found or empty: {{ item.item }}"
+      loop: "{{ install_files.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Create installation directory
+      ansible.builtin.file:
+        path: "{{ install_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+
+    - name: Generate install-config.yaml
+      ansible.builtin.template:
+        src: templates/install-config-upi.yaml.j2
+        dest: "{{ install_dir }}/install-config.yaml"
+        owner: root
+        group: root
+        mode: '0600'
+        backup: true
+      no_log: true
+
+    - name: Validate install-config YAML syntax
+      ansible.builtin.set_fact:
+        install_config_result: "{{ lookup('file', install_dir + '/install-config.yaml') | from_yaml }}"
+      no_log: true
+
+    - name: Display installation configuration
+      ansible.builtin.debug:
+        msg:
+          - "===== OpenShift Install Configuration ====="
+          - "Cluster Name : {{ cluster_name }}"
+          - "Base Domain : {{ base_domain }}"
+          - "Cluster Domain : {{ cluster_name }}.{{ base_domain }}"
+          - "Machine Network : {{ machine_network }}"
+          - "Cluster Network : {{ cluster_network }}"
+          - "Service Network : {{ service_network }}"
+          - "Host Prefix : {{ host_prefix }}"
+          - "Registry : {{ registry_address }}"
+          - "CA Certificate : {{ ca_cert_path }}"
+          - "Pull Secret : {{ pull_secret_path }}"
+          - "SSH Public Key : {{ ssh_key_path }}"
+          - "Install Config : {{ install_dir }}/install-config.yaml"
+          - "===== Configuration completed ====="
+
+    - name: Check generated installation file
+      ansible.builtin.command:
+        cmd: ls -l {{ install_dir }}/install-config.yaml
+      register: install_result
+      changed_when: false
+
+    - name: Display generated installation file
+      ansible.builtin.debug:
+        var: install_result.stdout_lines

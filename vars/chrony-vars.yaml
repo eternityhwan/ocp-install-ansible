@@ -1,0 +1,15 @@
+---
+# 고객사에서 제공하는 NTP 서버가 없으면 []
+ntp_servers: []
+# ntp_servers:
+#   - 192.168.7.10
+#   - 192.168.7.11
+
+# NTP 서비스 허용 대역
+ntp_allow:
+  - 192.168.56.0/24
+
+# Bastion 자체를 시간 소스로 사용
+ntp_local_stratum: 10
+
+timezone: Asia/Seoul

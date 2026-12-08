@@ -1,0 +1,22 @@
+# Upstream NTP Servers
+{% for server in ntp_servers %}
+server {{ server }} iburst
+{% endfor %}
+
+driftfile /var/lib/chrony/drift
+makestep 1.0 3
+rtcsync
+
+# NTP Client Networks
+{% for network in ntp_allow %}
+allow {{ network }}
+{% endfor %}
+
+# Isolated Network
+{% if ntp_servers | length == 0 %}
+local stratum {{ ntp_local_stratum }}
+{% endif %}
+
+keyfile /etc/chrony.keys
+leapsectz right/UTC
+logdir /var/log/chrony

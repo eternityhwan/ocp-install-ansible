@@ -1,0 +1,13 @@
+zone "{{ domain }}" {
+    type master;
+    file "/var/named/{{ domain }}.db";
+    allow-transfer { none; };
+    allow-update { none; };
+};
+
+zone "{{ reverse_zone }}" {
+    type master;
+    file "/var/named/{{ reverse_zone }}.db";
+    allow-transfer { none; };
+    allow-update { none; };
+};

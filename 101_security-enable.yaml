@@ -1,0 +1,43 @@
+---
+- name: Enable Firewalld and SELinux on Bastion
+  hosts: localhost
+  connection: local
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Start and enable firewalld
+      ansible.builtin.systemd:
+        name: firewalld
+        state: started
+        enabled: true
+
+    - name: Enable SELinux in permissive mode
+      ansible.builtin.lineinfile:
+        path: /etc/selinux/config
+        regexp: '^SELINUX='
+        line: 'SELINUX=permissive'
+
+    - name: Remove SELinux disable kernel parameter
+      ansible.builtin.command:
+        cmd: grubby --update-kernel=ALL --remove-args="selinux=0"
+
+    - name: Schedule SELinux filesystem relabeling
+      ansible.builtin.command:
+        cmd: fixfiles -F onboot
+
+    - name: Check security status
+      ansible.builtin.shell: |
+        echo "========== Security Status =========="
+        echo "Firewall Status : $(systemctl is-active firewalld)"
+        echo "Firewall Boot   : $(systemctl is-enabled firewalld)"
+        echo "SELinux Current : $(getenforce)"
+        echo "SELinux Config  : $(grep '^SELINUX=' /etc/selinux/config)"
+        echo "====================================="
+        echo "Reboot required for SELinux."
+      register: security_status
+      changed_when: false
+
+    - name: Display security status
+      ansible.builtin.debug:
+        var: security_status.stdout_lines

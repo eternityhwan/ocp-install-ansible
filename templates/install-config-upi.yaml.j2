@@ -1,0 +1,41 @@
+apiVersion: v1
+baseDomain: {{ base_domain }}
+compute:
+- hyperthreading: Enabled
+  name: worker
+  replicas: 0
+controlPlane:
+  hyperthreading: Enabled
+  name: master
+  replicas: 3
+metadata:
+  name: {{ cluster_name }}
+networking:
+  serviceNetwork:
+  - {{ service_network }}
+  clusterNetwork:
+  - cidr: {{ cluster_network }}
+    hostPrefix: {{ host_prefix }}
+  machineNetwork:
+  - cidr: {{ machine_network }}
+  networkType: OVNKubernetes
+fips: false
+platform:
+  none: {}
+
+imageDigestSources:
+- mirrors:
+  - {{ registry_address }}/openshift/release-images
+  source: quay.io/openshift-release-dev/ocp-release
+- mirrors:
+  - {{ registry_address }}/openshift/release
+  source: quay.io/openshift-release-dev/ocp-v4.0-art-dev
+
+additionalTrustBundle: |
+{{ lookup('file', ca_cert_path) | indent(2, true) }}
+
+pullSecret: |
+{{ lookup('file', pull_secret_path) | from_json | to_json | indent(2, true) }}
+
+sshKey: |
+{{ lookup('file', ssh_key_path) | indent(2, true) }}
